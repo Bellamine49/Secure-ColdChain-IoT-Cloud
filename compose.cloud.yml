@@ -1,0 +1,26 @@
+services:
+  cloud-publisher:
+    build: ./cloud
+    restart: unless-stopped
+    environment:
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:?project required}
+      GOOGLE_APPLICATION_CREDENTIALS: /adc.json
+    volumes:
+      - type: bind
+        source: ${MEASURES_FILE:-./edge/nodered/measures.log}
+        target: /input/measures.log
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${HOME}/.config/gcloud/application_default_credentials.json
+        target: /adc.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - publisher-state:/state
+    networks: [publisher-out]
+volumes:
+  publisher-state:
+networks:
+  publisher-out:

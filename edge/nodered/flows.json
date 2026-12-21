@@ -1,0 +1,1102 @@
+[
+  {
+    "id": "4d2c714c305b5890",
+    "type": "tab",
+    "label": "Cold Chain",
+    "disabled": false,
+    "info": "Supervision Cold Chain : mesures, état des passerelles, alertes de sécurité."
+  },
+  {
+    "id": "f17014842607bc48",
+    "type": "mqtt in",
+    "z": "4d2c714c305b5890",
+    "name": "Mesures",
+    "topic": "coldchain/+/temperature/#",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "c_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 130,
+    "y": 140,
+    "wires": [
+      [
+        "e909d03ff62ef392"
+      ]
+    ]
+  },
+  {
+    "id": "e909d03ff62ef392",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Vérification HMAC",
+    "func": "if (!env.get(\"HMAC_KEY\")) { node.error(\"Missing HMAC_KEY\"); return null; }\nconst d = msg.payload;\nif (typeof d !== \"object\" || d === null) return [null, { topic: \"Sécurité\", payload: \"Message non JSON rejeté\" }];\nconst base = `${d.id}|${d.sensor}|${d.site}|${d.seq}|${Number(d.temp).toFixed(1)}|${d.ts}`;\nconst sig = crypto.createHmac(\"sha256\", env.get(\"HMAC_KEY\") || \"\").update(base).digest(\"hex\");\nif (sig !== d.sig) {\n    return [null, { topic: \"Sécurité\", payload: `Message rejeté (signature invalide) : ${d.sensor || \"?\"}`, raw: d }];\n}\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [
+      {
+        "var": "crypto",
+        "module": "crypto"
+      }
+    ],
+    "x": 340,
+    "y": 140,
+    "wires": [
+      [
+        "0f3ce7acb40c7625"
+      ],
+      [
+        "dadc2ff17f292ffa",
+        "d016dce414007ff1"
+      ]
+    ]
+  },
+  {
+    "id": "0f3ce7acb40c7625",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Cohérence",
+    "func": "const d = msg.payload, site = msg.topic.split('/')[1];\nif (d.site !== site || typeof d.temp !== \"number\" || d.temp < -30 || d.temp > 50) {\n    node.warn(`Incohérence : ${msg.topic}`);\n    return null;\n}\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 540,
+    "y": 120,
+    "wires": [
+      [
+        "eab445ae6f1578a7"
+      ]
+    ]
+  },
+  {
+    "id": "eab445ae6f1578a7",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Doublons",
+    "func": "let seen = flow.get('seen') || [];\nif (seen.includes(msg.payload.id)) return null;\nseen.push(msg.payload.id);\nif (seen.length > 1000) seen.shift();\nflow.set('seen', seen);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 720,
+    "y": 120,
+    "wires": [
+      [
+        "b7d48da480eae8bc",
+        "b23f9eb79ead8904",
+        "01c205d8b18e65f1",
+        "dbf1e5f918779346"
+      ]
+    ]
+  },
+  {
+    "id": "b7d48da480eae8bc",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Historique JSON",
+    "func": "msg.payload = JSON.stringify(msg.payload);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 940,
+    "y": 60,
+    "wires": [
+      [
+        "d2cb0cebcc23ad2d"
+      ]
+    ]
+  },
+  {
+    "id": "d2cb0cebcc23ad2d",
+    "type": "file",
+    "z": "4d2c714c305b5890",
+    "name": "measures.log",
+    "filename": "/data/measures.log",
+    "filenameType": "str",
+    "appendNewline": true,
+    "createDir": true,
+    "overwriteFile": "false",
+    "encoding": "none",
+    "x": 1140,
+    "y": 60,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "b23f9eb79ead8904",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Température",
+    "func": "msg.topic = msg.payload.sensor;\nmsg.payload = msg.payload.temp;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 930,
+    "y": 180,
+    "wires": [
+      [
+        "c089698ab8683732",
+        "2dc72135f0856b6d",
+        "c0d36b07a0ab1f46",
+        "0392cfb35d25c5e5"
+      ]
+    ]
+  },
+  {
+    "id": "c089698ab8683732",
+    "type": "switch",
+    "z": "4d2c714c305b5890",
+    "name": "Par capteur",
+    "property": "topic",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "S1",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "S2",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "S3",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "S4",
+        "vt": "str"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 4,
+    "x": 1140,
+    "y": 160,
+    "wires": [
+      [
+        "7ed4d8f9054711e9"
+      ],
+      [
+        "15c264f2ee1022c5"
+      ],
+      [
+        "38d7b91f4c44f85f"
+      ],
+      [
+        "06db0d52782c02e8"
+      ]
+    ]
+  },
+  {
+    "id": "7ed4d8f9054711e9",
+    "type": "ui_gauge",
+    "z": "4d2c714c305b5890",
+    "name": "Jauge S1",
+    "group": "g_temp",
+    "order": 1,
+    "width": 3,
+    "height": 3,
+    "gtype": "gage",
+    "title": "S1 (entrepôt)",
+    "label": "°C",
+    "format": "{{value}}",
+    "min": 0,
+    "max": 15,
+    "colors": [
+      "#2b7bd6",
+      "#00b500",
+      "#ca3838"
+    ],
+    "seg1": "2",
+    "seg2": "8",
+    "diff": false,
+    "className": "",
+    "x": 1360,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "15c264f2ee1022c5",
+    "type": "ui_gauge",
+    "z": "4d2c714c305b5890",
+    "name": "Jauge S2",
+    "group": "g_temp",
+    "order": 2,
+    "width": 3,
+    "height": 3,
+    "gtype": "gage",
+    "title": "S2 (entrepôt)",
+    "label": "°C",
+    "format": "{{value}}",
+    "min": 0,
+    "max": 15,
+    "colors": [
+      "#2b7bd6",
+      "#00b500",
+      "#ca3838"
+    ],
+    "seg1": "2",
+    "seg2": "8",
+    "diff": false,
+    "className": "",
+    "x": 1360,
+    "y": 140,
+    "wires": []
+  },
+  {
+    "id": "38d7b91f4c44f85f",
+    "type": "ui_gauge",
+    "z": "4d2c714c305b5890",
+    "name": "Jauge S3",
+    "group": "g_temp",
+    "order": 3,
+    "width": 3,
+    "height": 3,
+    "gtype": "gage",
+    "title": "S3 (camion)",
+    "label": "°C",
+    "format": "{{value}}",
+    "min": 0,
+    "max": 15,
+    "colors": [
+      "#2b7bd6",
+      "#00b500",
+      "#ca3838"
+    ],
+    "seg1": "2",
+    "seg2": "8",
+    "diff": false,
+    "className": "",
+    "x": 1360,
+    "y": 180,
+    "wires": []
+  },
+  {
+    "id": "06db0d52782c02e8",
+    "type": "ui_gauge",
+    "z": "4d2c714c305b5890",
+    "name": "Jauge S4",
+    "group": "g_temp",
+    "order": 4,
+    "width": 3,
+    "height": 3,
+    "gtype": "gage",
+    "title": "S4 (camion)",
+    "label": "°C",
+    "format": "{{value}}",
+    "min": 0,
+    "max": 15,
+    "colors": [
+      "#2b7bd6",
+      "#00b500",
+      "#ca3838"
+    ],
+    "seg1": "2",
+    "seg2": "8",
+    "diff": false,
+    "className": "",
+    "x": 1360,
+    "y": 220,
+    "wires": []
+  },
+  {
+    "id": "2dc72135f0856b6d",
+    "type": "ui_chart",
+    "z": "4d2c714c305b5890",
+    "name": "Évolution température",
+    "group": "g_temp",
+    "order": 5,
+    "width": 12,
+    "height": 5,
+    "label": "Évolution (10 min)",
+    "chartType": "line",
+    "legend": "true",
+    "xformat": "HH:mm:ss",
+    "interpolate": "linear",
+    "nodata": "En attente de mesures…",
+    "dot": false,
+    "ymin": "0",
+    "ymax": "15",
+    "removeOlder": "10",
+    "removeOlderPoints": "",
+    "removeOlderUnit": "60",
+    "cutout": 0,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#1f77b4",
+      "#aec7e8",
+      "#ff7f0e",
+      "#2ca02c",
+      "#98df8a",
+      "#d62728",
+      "#ff9896",
+      "#9467bd",
+      "#c5b0d5"
+    ],
+    "outputs": 1,
+    "useDifferentColor": false,
+    "className": "",
+    "x": 1370,
+    "y": 270,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "c0d36b07a0ab1f46",
+    "type": "switch",
+    "z": "4d2c714c305b5890",
+    "name": "Seuils 2–8 °C",
+    "property": "payload",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "gt",
+        "v": "8",
+        "vt": "num"
+      },
+      {
+        "t": "lt",
+        "v": "2",
+        "vt": "num"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 2,
+    "x": 1130,
+    "y": 340,
+    "wires": [
+      [
+        "9ac59f118e4d36b9"
+      ],
+      [
+        "6b0b9acb1d03573c"
+      ]
+    ]
+  },
+  {
+    "id": "9ac59f118e4d36b9",
+    "type": "change",
+    "z": "4d2c714c305b5890",
+    "name": "Trop élevée",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "\"Rupture chaîne du froid : \" & $string(payload) & \" °C (> 8)\"",
+        "tot": "jsonata"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 1330,
+    "y": 320,
+    "wires": [
+      [
+        "0a124773b7689ce2"
+      ]
+    ]
+  },
+  {
+    "id": "6b0b9acb1d03573c",
+    "type": "change",
+    "z": "4d2c714c305b5890",
+    "name": "Trop basse",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "\"Risque de gel : \" & $string(payload) & \" °C (< 2)\"",
+        "tot": "jsonata"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 1330,
+    "y": 360,
+    "wires": [
+      [
+        "0a124773b7689ce2"
+      ]
+    ]
+  },
+  {
+    "id": "0a124773b7689ce2",
+    "type": "ui_toast",
+    "z": "4d2c714c305b5890",
+    "position": "top right",
+    "displayTime": "6",
+    "highlight": "red",
+    "sendall": true,
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "raw": false,
+    "className": "",
+    "topic": "",
+    "name": "Alerte température",
+    "x": 1550,
+    "y": 340,
+    "wires": []
+  },
+  {
+    "id": "0392cfb35d25c5e5",
+    "type": "trigger",
+    "z": "4d2c714c305b5890",
+    "name": "Capteur silencieux (30 s)",
+    "op1": "",
+    "op2": "Plus de données",
+    "op1type": "nul",
+    "op2type": "str",
+    "duration": "30",
+    "extend": true,
+    "overrideDelay": false,
+    "units": "s",
+    "reset": "",
+    "bytopic": "topic",
+    "topic": "topic",
+    "outputs": 1,
+    "x": 1150,
+    "y": 420,
+    "wires": [
+      [
+        "cb964a74c0a245b2"
+      ]
+    ]
+  },
+  {
+    "id": "cb964a74c0a245b2",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Identifier le capteur",
+    "func": "msg.payload = `Capteur ${msg.topic} silencieux depuis 30 s`;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1380,
+    "y": 420,
+    "wires": [
+      [
+        "bbf0ce4706a627a3"
+      ]
+    ]
+  },
+  {
+    "id": "bbf0ce4706a627a3",
+    "type": "ui_toast",
+    "z": "4d2c714c305b5890",
+    "position": "top right",
+    "displayTime": "6",
+    "highlight": "orange",
+    "sendall": true,
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "raw": false,
+    "className": "",
+    "topic": "",
+    "name": "Alerte capteur silencieux",
+    "x": 1600,
+    "y": 420,
+    "wires": []
+  },
+  {
+    "id": "01c205d8b18e65f1",
+    "type": "switch",
+    "z": "4d2c714c305b5890",
+    "name": "Porte ouverte ?",
+    "property": "payload.door",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "1",
+        "vt": "num"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 1,
+    "x": 930,
+    "y": 480,
+    "wires": [
+      [
+        "0ae840525d5cc0ef"
+      ]
+    ]
+  },
+  {
+    "id": "0ae840525d5cc0ef",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Message porte",
+    "func": "msg.topic = msg.payload.sensor;\nmsg.payload = 'Porte du camion ouverte';\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1130,
+    "y": 480,
+    "wires": [
+      [
+        "b20238533d86357c"
+      ]
+    ]
+  },
+  {
+    "id": "b20238533d86357c",
+    "type": "ui_toast",
+    "z": "4d2c714c305b5890",
+    "position": "top right",
+    "displayTime": "6",
+    "highlight": "orange",
+    "sendall": true,
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "raw": false,
+    "className": "",
+    "topic": "",
+    "name": "Alerte porte",
+    "x": 1330,
+    "y": 480,
+    "wires": []
+  },
+  {
+    "id": "dbf1e5f918779346",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Conformité",
+    "func": "const s = msg.payload.sensor, st = flow.get('conf') || {};\nst[s] = st[s] || { ok: 0, total: 0 };\nst[s].total++;\nif (msg.payload.temp >= 2 && msg.payload.temp <= 8) st[s].ok++;\nflow.set('conf', st);\nreturn { topic: s, payload: Math.round(100 * st[s].ok / st[s].total) };",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 920,
+    "y": 560,
+    "wires": [
+      [
+        "4532e2de4457b683"
+      ]
+    ]
+  },
+  {
+    "id": "4532e2de4457b683",
+    "type": "switch",
+    "z": "4d2c714c305b5890",
+    "name": "Par capteur",
+    "property": "topic",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "S1",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "S2",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "S3",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "S4",
+        "vt": "str"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 4,
+    "x": 1110,
+    "y": 560,
+    "wires": [
+      [
+        "b4bbf47ae2382f3c"
+      ],
+      [
+        "96f41f2053d7137b"
+      ],
+      [
+        "f1a1f869e0f2c1ae"
+      ],
+      [
+        "bfd989b7de268a32"
+      ]
+    ]
+  },
+  {
+    "id": "b4bbf47ae2382f3c",
+    "type": "ui_gauge",
+    "z": "4d2c714c305b5890",
+    "name": "Conformité S1",
+    "group": "g_conf",
+    "order": 1,
+    "width": 3,
+    "height": 3,
+    "gtype": "gage",
+    "title": "S1",
+    "label": "%",
+    "format": "{{value}}",
+    "min": 0,
+    "max": 100,
+    "colors": [
+      "#ca3838",
+      "#e6e600",
+      "#00b500"
+    ],
+    "seg1": "90",
+    "seg2": "98",
+    "diff": false,
+    "className": "",
+    "x": 1330,
+    "y": 520,
+    "wires": []
+  },
+  {
+    "id": "96f41f2053d7137b",
+    "type": "ui_gauge",
+    "z": "4d2c714c305b5890",
+    "name": "Conformité S2",
+    "group": "g_conf",
+    "order": 2,
+    "width": 3,
+    "height": 3,
+    "gtype": "gage",
+    "title": "S2",
+    "label": "%",
+    "format": "{{value}}",
+    "min": 0,
+    "max": 100,
+    "colors": [
+      "#ca3838",
+      "#e6e600",
+      "#00b500"
+    ],
+    "seg1": "90",
+    "seg2": "98",
+    "diff": false,
+    "className": "",
+    "x": 1330,
+    "y": 560,
+    "wires": []
+  },
+  {
+    "id": "f1a1f869e0f2c1ae",
+    "type": "ui_gauge",
+    "z": "4d2c714c305b5890",
+    "name": "Conformité S3",
+    "group": "g_conf",
+    "order": 3,
+    "width": 3,
+    "height": 3,
+    "gtype": "gage",
+    "title": "S3",
+    "label": "%",
+    "format": "{{value}}",
+    "min": 0,
+    "max": 100,
+    "colors": [
+      "#ca3838",
+      "#e6e600",
+      "#00b500"
+    ],
+    "seg1": "90",
+    "seg2": "98",
+    "diff": false,
+    "className": "",
+    "x": 1330,
+    "y": 600,
+    "wires": []
+  },
+  {
+    "id": "bfd989b7de268a32",
+    "type": "ui_gauge",
+    "z": "4d2c714c305b5890",
+    "name": "Conformité S4",
+    "group": "g_conf",
+    "order": 4,
+    "width": 3,
+    "height": 3,
+    "gtype": "gage",
+    "title": "S4",
+    "label": "%",
+    "format": "{{value}}",
+    "min": 0,
+    "max": 100,
+    "colors": [
+      "#ca3838",
+      "#e6e600",
+      "#00b500"
+    ],
+    "seg1": "90",
+    "seg2": "98",
+    "diff": false,
+    "className": "",
+    "x": 1330,
+    "y": 640,
+    "wires": []
+  },
+  {
+    "id": "f9783ff8ac6b8ea8",
+    "type": "mqtt in",
+    "z": "4d2c714c305b5890",
+    "name": "État passerelles",
+    "topic": "coldchain/status/#",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "c_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 140,
+    "y": 680,
+    "wires": [
+      [
+        "028d05386e6681e3"
+      ]
+    ]
+  },
+  {
+    "id": "028d05386e6681e3",
+    "type": "switch",
+    "z": "4d2c714c305b5890",
+    "name": "Quelle passerelle ?",
+    "property": "topic",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "coldchain/status/gw-wh",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "coldchain/status/edge-truck",
+        "vt": "str"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 2,
+    "x": 360,
+    "y": 680,
+    "wires": [
+      [
+        "7407bdbeb70daa58"
+      ],
+      [
+        "3ae5fdc137cbede6"
+      ]
+    ]
+  },
+  {
+    "id": "7407bdbeb70daa58",
+    "type": "ui_text",
+    "z": "4d2c714c305b5890",
+    "group": "g_stat",
+    "order": 1,
+    "width": 6,
+    "height": 1,
+    "name": "Passerelle entrepôt",
+    "label": "Passerelle entrepôt",
+    "format": "{{msg.payload == 'online' ? '🟢 online' : '🔴 offline'}}",
+    "layout": "row-spread",
+    "className": "",
+    "style": false,
+    "font": "",
+    "fontSize": "",
+    "color": "#000000",
+    "x": 590,
+    "y": 660,
+    "wires": []
+  },
+  {
+    "id": "3ae5fdc137cbede6",
+    "type": "ui_text",
+    "z": "4d2c714c305b5890",
+    "group": "g_stat",
+    "order": 2,
+    "width": 6,
+    "height": 1,
+    "name": "EDGE camion",
+    "label": "EDGE camion",
+    "format": "{{msg.payload == 'online' ? '🟢 online' : '🔴 offline'}}",
+    "layout": "row-spread",
+    "className": "",
+    "style": false,
+    "font": "",
+    "fontSize": "",
+    "color": "#000000",
+    "x": 590,
+    "y": 700,
+    "wires": []
+  },
+  {
+    "id": "2229737faf68a06d",
+    "type": "mqtt in",
+    "z": "4d2c714c305b5890",
+    "name": "Alertes sécurité",
+    "topic": "coldchain/security/alerts",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "c_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 800,
+    "wires": [
+      [
+        "35254c92428cc112",
+        "e83b2d12c061f776"
+      ]
+    ]
+  },
+  {
+    "id": "35254c92428cc112",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Formater l'alerte",
+    "func": "msg.topic = `Sécurité : ${msg.payload.type}`;\nmsg.payload = msg.payload.detail;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 370,
+    "y": 780,
+    "wires": [
+      [
+        "f63596f5251efb3c"
+      ]
+    ]
+  },
+  {
+    "id": "f63596f5251efb3c",
+    "type": "ui_toast",
+    "z": "4d2c714c305b5890",
+    "position": "top right",
+    "displayTime": "6",
+    "highlight": "red",
+    "sendall": true,
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "raw": false,
+    "className": "",
+    "topic": "",
+    "name": "Alerte sécurité",
+    "x": 590,
+    "y": 780,
+    "wires": []
+  },
+  {
+    "id": "e83b2d12c061f776",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Journal JSON",
+    "func": "msg.payload = JSON.stringify(msg.payload);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 830,
+    "wires": [
+      [
+        "2c3722667648a8df"
+      ]
+    ]
+  },
+  {
+    "id": "2c3722667648a8df",
+    "type": "file",
+    "z": "4d2c714c305b5890",
+    "name": "security.log",
+    "filename": "/data/security.log",
+    "filenameType": "str",
+    "appendNewline": true,
+    "createDir": true,
+    "overwriteFile": "false",
+    "encoding": "none",
+    "x": 560,
+    "y": 830,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "dadc2ff17f292ffa",
+    "type": "ui_toast",
+    "z": "4d2c714c305b5890",
+    "position": "top right",
+    "displayTime": "6",
+    "highlight": "red",
+    "sendall": true,
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "raw": false,
+    "className": "",
+    "topic": "",
+    "name": "Alerte signature",
+    "x": 560,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "d016dce414007ff1",
+    "type": "function",
+    "z": "4d2c714c305b5890",
+    "name": "Journal rejet",
+    "func": "msg.payload = JSON.stringify({ ts: new Date().toISOString(), type: 'HMAC_INVALID', detail: msg.payload });\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 540,
+    "y": 240,
+    "wires": [
+      [
+        "2c3722667648a8df"
+      ]
+    ]
+  },
+  {
+    "id": "c_broker",
+    "type": "mqtt-broker",
+    "name": "Mosquitto",
+    "broker": "mosquitto",
+    "port": "8883",
+    "clientid": "nodered",
+    "autoConnect": true,
+    "usetls": true,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": "",
+    "tls": "cc_tls"
+  },
+  {
+    "id": "g_temp",
+    "type": "ui_group",
+    "name": "Températures",
+    "tab": "c_uitab",
+    "order": 1,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "g_conf",
+    "type": "ui_group",
+    "name": "Conformité 2–8 °C",
+    "tab": "c_uitab",
+    "order": 2,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "g_stat",
+    "type": "ui_group",
+    "name": "État des passerelles",
+    "tab": "c_uitab",
+    "order": 3,
+    "disp": true,
+    "width": 6,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "c_uitab",
+    "type": "ui_tab",
+    "name": "Cold Chain",
+    "icon": "ac_unit",
+    "order": 1,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "0ec52d03ccd7cdc6",
+    "type": "global-config",
+    "env": [],
+    "modules": {
+      "node-red-dashboard": "3.6.6"
+    }
+  },
+  {
+    "id": "cc_tls",
+    "type": "tls-config",
+    "name": "Mosquitto CA",
+    "ca": "/certs/ca.crt",
+    "verifyservercert": true,
+    "servername": "mosquitto"
+  }
+]

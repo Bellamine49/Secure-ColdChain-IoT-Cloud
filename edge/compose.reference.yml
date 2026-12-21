@@ -1,0 +1,150 @@
+
+name: coldchain
+
+x-agent: &agent
+  build: ./agent
+  restart: unless-stopped
+  depends_on:
+    - mosquitto
+
+services:
+  cooja:
+    image: contiker/contiki-ng
+    container_name: cooja
+    profiles:
+      - cooja
+    platform: linux/amd64
+    tty: true
+    environment:
+      - DISPLAY=host.docker.internal:0
+    volumes:
+      - ./contiki-ng:/home/user/contiki-ng
+    command: bash -c "cd /home/user/contiki-ng/tools/cooja && ./gradlew run --args='--autostart /home/user/contiki-ng/examples/coldchain/coldchain.csc'"
+    networks:
+      - sensors
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8883:8883"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+      - ./mosquitto/certs:/mosquitto/certs:ro
+    networks:
+      - core
+      - wan
+
+  gateway-wh:
+    <<: *agent
+    container_name: gateway-wh
+    environment:
+      NAME: gw-wh
+      BUFFER: "0"
+      MOTE_HOST: ${MOTE_HOST}
+      MOTE_PORTS: "60001,60002"
+      MQTT_USER: gw
+      MQTT_PASS: ${GW_PASS}
+      HMAC_KEY: ${HMAC_KEY}
+      MQTT_TLS: "1"
+      MQTT_PORT: "8883"
+    networks:
+      - sensors
+      - core
+    volumes:
+      - ./mosquitto/certs/ca.crt:/certs/ca.crt:ro
+
+  edge-truck:
+    <<: *agent
+    container_name: edge-truck
+    environment:
+      NAME: edge-truck
+      BUFFER: "1"
+      MOTE_HOST: ${MOTE_HOST}
+      MOTE_PORTS: "60003,60004"
+      MQTT_USER: edge
+      MQTT_PASS: ${EDGE_PASS}
+      HMAC_KEY: ${HMAC_KEY}
+      MQTT_TLS: "1"
+      MQTT_PORT: "8883"
+    volumes:
+      - ./edge-data:/data
+      - ./mosquitto/certs/ca.crt:/certs/ca.crt:ro
+    networks:
+      - sensors
+      - wan
+
+  secmon:
+    <<: *agent
+    container_name: secmon
+    command: ["python", "-u", "/app/secmon.py"]
+    environment:
+      SECMON_PASS: ${SECMON_PASS}
+    volumes:
+      - ./mosquitto/log:/log:ro
+    networks:
+      - core
+
+  nodered:
+    image: nodered/node-red:latest
+    container_name: nodered
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1881:1880"
+    environment:
+      HMAC_KEY: ${HMAC_KEY}
+    volumes:
+      - ./nodered:/data
+      - ./mosquitto/certs/ca.crt:/certs/ca.crt:ro
+    networks:
+      - core
+    depends_on:
+      - mosquitto
+
+  influxdb:
+    image: influxdb:1.8
+    container_name: influxdb
+    environment:
+      INFLUXDB_DB: coldchain
+    volumes:
+      - influx-data:/var/lib/influxdb
+    networks:
+      - core
+
+  telegraf:
+    image: telegraf:1.30
+    container_name: telegraf
+    environment:
+      TELEGRAF_PASS: ${TELEGRAF_PASS}
+    volumes:
+      - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+    networks:
+      - core
+    depends_on:
+      - mosquitto
+      - influxdb
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASS:?required}
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - core
+
+networks:
+  sensors:
+  core:
+  wan:
+
+volumes:
+  influx-data:
+  grafana-data:
+

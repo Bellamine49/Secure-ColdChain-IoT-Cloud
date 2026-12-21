@@ -1,0 +1,18 @@
+user gw
+topic write coldchain/warehouse/#
+topic write coldchain/status/gw-wh
+
+user edge
+topic write coldchain/truck/#
+topic write coldchain/status/edge-truck
+
+user nodered
+topic read coldchain/#
+
+user telegraf
+topic read coldchain/warehouse/#
+topic read coldchain/truck/#
+
+user secmon
+topic read coldchain/#
+topic write coldchain/security/alerts
