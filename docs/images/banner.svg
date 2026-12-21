@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="265" viewBox="0 0 1200 265" role="img" aria-label="ColdChain — multi-site IoT monitoring">
+<defs>
+<linearGradient id="sky"><stop stop-color="#08192c"/><stop offset="1" stop-color="#103f50"/></linearGradient>
+<pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" stroke="#9eeef7" stroke-opacity=".16" fill="none"/></pattern>
+</defs>
+<rect width="1200" height="265" rx="16" fill="url(#sky)"/>
+<rect x="640" width="560" height="265" fill="url(#grid)"/>
+<g font-family="Arial, sans-serif" fill="#fff">
+<text x="58" y="57" fill="#81e7de" font-size="17" letter-spacing="4">IOT   /   NETWORKS   /   CLOUD</text>
+<text x="52" y="151" font-size="88" font-weight="700">ColdChain</text>
+<text x="57" y="208" font-size="26" fill="#d8edf7">Monitoring refrigerated transport and storage</text>
+</g>
+<path d="M640 90H1200V190H640Z" fill="#47dbbd" opacity=".09"/>
+<path d="M640 90H1200M640 190H1200" stroke="#70d7d4" stroke-dasharray="5 7"/>
+<path d="M640 144L682 130 724 168 766 142 808 151 850 125 892 135 934 54 976 54 1018 145 1060 120 1102 162 1144 141 1200 149" stroke="#75e5db" stroke-width="5" stroke-linejoin="round" fill="none"/>
+<path d="M915 90L934 54H976L993 90" stroke="#ffb574" stroke-width="5" fill="none"/>
+<circle cx="976" cy="54" r="8" fill="#ffb574"/>
+</svg>
