@@ -8,6 +8,12 @@
 
 Built by **Mohammed Bellamine** and **Mariam Lagrou** at ENSA Kénitra under the supervision of Prof. Kissi.
 
+## Video demo
+
+[![Watch the demo](docs/images/demo.jpg)](https://raw.githubusercontent.com/Bellamine49/Secure-ColdChain-IoT-Cloud/main/docs/video/coldchain.mp4)
+
+[**Watch the demo · 53 s · MP4**](https://raw.githubusercontent.com/Bellamine49/Secure-ColdChain-IoT-Cloud/main/docs/video/coldchain.mp4) — EVE-NG topology, IPsec tunnels, live Grafana readings and recovery after a network outage.
+
 ## Dashboard
 
 ![Grafana showing temperature, door and motion readings for four simulated sensors](docs/images/grafana.webp)

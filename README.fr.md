@@ -8,6 +8,12 @@ Que devient une alerte de température quand un camion frigorifique traverse une
 
 **4 capteurs simulés** · **2 sites surveillés** · **3 réseaux dans la maquette IPsec**
 
+## Démonstration vidéo
+
+[![Voir la démonstration](docs/images/demo.jpg)](https://raw.githubusercontent.com/Bellamine49/Secure-ColdChain-IoT-Cloud/main/docs/video/coldchain.mp4)
+
+[**Voir la démonstration · 53 s · MP4**](https://raw.githubusercontent.com/Bellamine49/Secure-ColdChain-IoT-Cloud/main/docs/video/coldchain.mp4) — Topologie EVE-NG, tunnels IPsec, mesures dans Grafana et reprise après une coupure réseau.
+
 ## Essai en une commande
 
 Depuis la racine du dépôt, avec Python 3.10 ou plus récent, sans compte Cloud ni bibliothèque supplémentaire :
